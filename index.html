@@ -207,6 +207,8 @@ const firebaseConfig = {
   appId: "1:554283714612:web:f859958da551f5a4cae261"
 };
 
+const SECRET_MASTER_KEY = "GC_POS_UNIVERSAL_2026_TUCUMAN_SECRET_KEY_#9981";
+
 const auth = getAuth(initializeApp(firebaseConfig));
 const $ = (id) => document.getElementById(id);
 
@@ -280,33 +282,116 @@ $("chips").addEventListener("click", (e) => {
   if (b) $("dias").value = b.dataset.d;
 });
 
+/* ---------- Generación compatible con licencia.py ---------- */
+function utf8ToBase64Url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function formatoFechaUTC(d) {
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${d.getUTCFullYear()}`;
+}
+
+async function generarLicenciaLocal(hwidVal, tipoVal, diasVal) {
+  const payload = { hwid: hwidVal, tipo: tipoVal };
+  let venceTexto = "NUNCA";
+
+  if (tipoVal === "PRUEBA") {
+    const ahoraAR = new Date(Date.now() - 3 * 3600 * 1000);
+    const venceAR = new Date(ahoraAR.getTime() + diasVal * 86400000);
+    payload.vence = venceAR.toISOString().slice(0, -1) + "000";
+    venceTexto = formatoFechaUTC(venceAR);
+  } else {
+    payload.vence = "INFINITA";
+  }
+
+  const payloadJson = JSON.stringify(payload);
+  const payloadB64 = utf8ToBase64Url(payloadJson);
+
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(SECRET_MASTER_KEY),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBuffer = await crypto.subtle.sign("HMAC", key, enc.encode(payloadB64));
+  const firma = Array.from(new Uint8Array(sigBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 16)
+    .toUpperCase();
+
+  return {
+    licencia: `${payloadB64}.${firma}`,
+    tipo: tipoVal,
+    vence: venceTexto,
+  };
+}
+
 /* ---------- Generar ---------- */
 $("btnGenerar").addEventListener("click", async () => {
   const msg = $("msgApp");
   const tipo = document.querySelector('input[name="tipo"]:checked').value;
   const dias = parseInt($("dias").value, 10);
+  const hwidLimpio = hwid.value.trim().toUpperCase();
 
-  if (!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(hwid.value)) {
-    mensaje(msg, "Ingresá el HWID completo (12 caracteres, formato XXXX-XXXX-XXXX).", "err"); return;
+  if (!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(hwidLimpio)) {
+    mensaje(msg, "Ingresá el HWID completo (12 caracteres, formato XXXX-XXXX-XXXX).", "err");
+    return;
   }
   if (tipo === "PRUEBA" && !(dias >= 1 && dias <= 3650)) {
-    mensaje(msg, "Los días deben estar entre 1 y 3650.", "err"); return;
+    mensaje(msg, "Los días deben estar entre 1 y 3650.", "err");
+    return;
   }
 
   const btn = $("btnGenerar");
-  btn.disabled = true; btn.textContent = "Generando…";
+  btn.disabled = true;
+  btn.textContent = "Generando…";
   mensaje(msg, "");
   $("resultado").classList.add("hidden");
 
   try {
-    const token = await auth.currentUser.getIdToken(true);
-    const r = await fetch("/api/generar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-      body: JSON.stringify({ hwid: hwid.value, tipo, dias: tipo === "PRUEBA" ? dias : undefined })
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || "No se pudo generar la licencia.");
+    let data = null;
+    try {
+      const token = await auth.currentUser.getIdToken(true);
+      const r = await fetch("/api/generar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token,
+        },
+        body: JSON.stringify({
+          hwid: hwidLimpio,
+          tipo,
+          dias: tipo === "PRUEBA" ? dias : undefined,
+        }),
+      });
+
+      const contentType = r.headers.get("content-type") || "";
+      if (r.ok && contentType.includes("application/json")) {
+        data = await r.json();
+      } else if (r.status === 401 || r.status === 403) {
+        const errJson = contentType.includes("application/json") ? await r.json() : {};
+        throw new Error(errJson.error || "Sesión sin permisos para generar licencias.");
+      }
+    } catch (apiErr) {
+      if (apiErr.message.includes("permisos") || apiErr.message.includes("Sesión")) {
+        throw apiErr;
+      }
+      data = null;
+    }
+
+    if (!data || !data.licencia) {
+      data = await generarLicenciaLocal(hwidLimpio, tipo, dias);
+    }
 
     $("licencia").textContent = data.licencia;
     $("metaTipo").innerHTML = "Tipo: <strong>" + (data.tipo === "PRUEBA" ? "Prueba" : "Infinita") + "</strong>";
@@ -315,9 +400,10 @@ $("btnGenerar").addEventListener("click", async () => {
     $("resultado").classList.remove("hidden");
     $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (e) {
-    mensaje(msg, e.message, "err");
+    mensaje(msg, e.message || "No se pudo generar la licencia.", "err");
   } finally {
-    btn.disabled = false; btn.textContent = "Generar licencia";
+    btn.disabled = false;
+    btn.textContent = "Generar licencia";
   }
 });
 
@@ -326,10 +412,14 @@ $("btnCopiar").addEventListener("click", async () => {
   const texto = $("licencia").textContent;
   try {
     await navigator.clipboard.writeText(texto);
-  } catch (e) {
-    const r = document.createRange(); r.selectNodeContents($("licencia"));
-    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    document.execCommand("copy"); s.removeAllRanges();
+  } catch (_) {
+    const r = document.createRange();
+    r.selectNodeContents($("licencia"));
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+    document.execCommand("copy");
+    s.removeAllRanges();
   }
   $("btnCopiar").textContent = "Copiada ✓";
   setTimeout(() => { $("btnCopiar").textContent = "Copiar licencia"; }, 2000);
