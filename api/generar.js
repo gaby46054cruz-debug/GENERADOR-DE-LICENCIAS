@@ -1,5 +1,6 @@
 // Serverless Function: /api/generar
-// La clave secreta vive solo en las variables de entorno de Vercel (nunca en el frontend).
+// Mantiene exactamente la misma fórmula de licencia.py y generar_licencia.py.
+// Permite generar a cualquier usuario válido de Firebase Authentication.
 
 const crypto = require("crypto");
 
@@ -47,12 +48,13 @@ module.exports = async (req, res) => {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 
-  if (!secret || !apiKey || permitidos.length === 0) {
+  if (!secret || !apiKey) {
     return responder(res, 500, {
-      error: "Falta configurar las variables de entorno en Vercel.",
+      error: "Falta configurar LICENSE_SECRET o FIREBASE_API_KEY en Vercel.",
     });
   }
 
+  // 1) Verificar sesión de Firebase Auth
   const authHeader = req.headers.authorization || req.headers.Authorization || "";
   const match = /^Bearer\s+(.+)$/i.exec(authHeader);
   if (!match) {
@@ -71,12 +73,14 @@ module.exports = async (req, res) => {
   }
 
   const email = (usuario.email || "").toLowerCase();
-  if (!permitidos.includes(email)) {
+  // Si ALLOWED_EMAILS tiene valores, los respeta; si está vacío, permite a cualquier usuario creado en Firebase Auth
+  if (permitidos.length > 0 && !permitidos.includes(email)) {
     return responder(res, 403, {
       error: "Este usuario no tiene permiso para generar licencias.",
     });
   }
 
+  // 2) Validar datos de entrada
   let body = req.body || {};
   if (typeof body === "string") {
     try {
@@ -84,6 +88,13 @@ module.exports = async (req, res) => {
     } catch (_) {
       body = {};
     }
+  }
+
+  const cliente = String(body.cliente || "").trim();
+  if (cliente.length < 2) {
+    return responder(res, 400, {
+      error: "Ingresá el nombre del cliente.",
+    });
   }
 
   const hwid = String(body.hwid || "").trim().toUpperCase();
@@ -98,8 +109,11 @@ module.exports = async (req, res) => {
     return responder(res, 400, { error: "Elegí un tipo de licencia válido." });
   }
 
+  // 3) Armar payload idéntico a generar_licencia.py (orden: hwid, tipo, vence)
   const payload = { hwid, tipo };
   let venceTexto = "NUNCA";
+  let venceMs = null;
+  let diasGuardados = null;
 
   if (tipo === "PRUEBA") {
     const dias = parseInt(body.dias, 10);
@@ -111,10 +125,13 @@ module.exports = async (req, res) => {
     const venceAR = new Date(ahoraAR.getTime() + dias * 86400000);
     payload.vence = venceAR.toISOString().slice(0, -1) + "000";
     venceTexto = formatoFecha(venceAR);
+    venceMs = Date.now() + dias * 86400000;
+    diasGuardados = dias;
   } else {
     payload.vence = "INFINITA";
   }
 
+  // 4) Codificar y firmar con HMAC-SHA256
   const payloadJson = JSON.stringify(payload);
   const payloadB64 = toBase64Url(payloadJson);
 
@@ -126,12 +143,15 @@ module.exports = async (req, res) => {
     .toUpperCase();
 
   console.log(
-    JSON.stringify({ evento: "licencia", email, hwid, tipo, vence: venceTexto })
+    JSON.stringify({ evento: "licencia", email, cliente, hwid, tipo, vence: venceTexto })
   );
 
   return responder(res, 200, {
     licencia: `${payloadB64}.${firma}`,
+    cliente,
     tipo,
+    dias: diasGuardados,
     vence: venceTexto,
+    venceMs,
   });
 };
