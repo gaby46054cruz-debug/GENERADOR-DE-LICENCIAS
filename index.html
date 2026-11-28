@@ -15,6 +15,7 @@
   --bg:#0f0d0a; --panel:#17140f; --panel2:#1d1912; --line:#3a3122;
   --gold:#d9b45a; --gold-hi:#f4de9f; --gold-lo:#9c7a2e;
   --text:#efe6d2; --muted:#a39878; --ok:#9fd8a4; --err:#f0988a;
+  --danger:#ff6b6b; --danger-bg:rgba(255,82,82,.12); --danger-line:rgba(255,82,82,.45);
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
@@ -28,7 +29,7 @@ body{
   font-size:16px; line-height:1.5;
   padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
 }
-.wrap{max-width:520px;margin:0 auto;padding:40px 20px 56px}
+.wrap{max-width:560px;margin:0 auto;padding:40px 20px 56px}
 .hidden{display:none !important}
 
 /* Marca */
@@ -95,7 +96,7 @@ input:focus-visible{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,9
 /* Resultado */
 .result{margin-top:22px;border-top:1px solid var(--line);padding-top:22px;animation:rise .35s ease}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--muted);margin-bottom:10px}
 .meta strong{color:var(--gold-hi);font-weight:600}
 .key{
   background:#0c0a07;border:1px dashed var(--gold-lo);border-radius:12px;
@@ -113,6 +114,73 @@ input:focus-visible{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,9
 .bar button{background:none;border:0;color:var(--gold);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 2px}
 .bar button:hover{color:var(--gold-hi)}
 .bar button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
+
+/* Aviso vencimientos */
+.aviso-venc{
+  background:var(--danger-bg);
+  border:1px solid var(--danger-line);
+  color:#ffd6d6;
+  border-radius:14px;
+  padding:12px 15px;
+  margin-bottom:18px;
+  font-size:13.5px;
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+}
+.aviso-venc strong{color:var(--danger)}
+
+/* Historial */
+.hist-wrap{margin-top:22px}
+.hist-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-bottom:14px;
+}
+.hist-title{margin:0;font-size:16px;font-weight:700;color:var(--gold-hi)}
+.hist-count{font-size:12px;color:var(--muted)}
+.group-block{margin-bottom:20px}
+.group-block:last-child{margin-bottom:0}
+.group-email{
+  font-size:12.5px;font-weight:700;color:var(--gold);
+  background:#0c0a07;border:1px solid var(--line);border-radius:10px;
+  padding:8px 12px;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.reg-list{display:flex;flex-direction:column;gap:10px}
+.reg-item{
+  background:#0c0a07;border:1px solid var(--line);border-radius:13px;
+  padding:13px 14px;transition:border-color .15s;
+}
+.reg-item.vencida{
+  border-color:var(--danger-line);
+  background:linear-gradient(180deg, rgba(255,82,82,.09), #0c0a07);
+}
+.reg-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.reg-cliente{font-weight:700;font-size:15px;color:var(--text)}
+.badge{
+  font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;
+  letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;
+}
+.badge.inf{background:rgba(217,180,90,.15);color:var(--gold-hi);border:1px solid var(--gold-lo)}
+.badge.ok{background:rgba(159,216,164,.14);color:var(--ok);border:1px solid rgba(159,216,164,.35)}
+.badge.red{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-line)}
+.reg-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;
+  font-size:12.5px;color:var(--muted);
+}
+.reg-grid span strong{color:var(--text);font-weight:600}
+.reg-grid .txt-red{color:var(--danger);font-weight:700}
+.reg-actions{
+  margin-top:9px;padding-top:8px;border-top:1px solid rgba(58,49,34,.55);
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.reg-hwid{font-size:12px;color:var(--muted)}
+.btn-mini{
+  background:transparent;color:var(--gold-hi);border:1px solid var(--gold-lo);
+  border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+}
+.btn-mini:hover{border-color:var(--gold);background:rgba(217,180,90,.08)}
+.empty-hist{font-size:13.5px;color:var(--muted);text-align:center;padding:16px 8px;margin:0}
 
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 </style>
@@ -147,7 +215,17 @@ input:focus-visible{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,9
       <button id="btnSalir" type="button">Cerrar sesión</button>
     </div>
 
+    <div id="avisoVencimientos" class="aviso-venc hidden" role="status">
+      <span>⚠️</span>
+      <div id="textoAvisoVenc"></div>
+    </div>
+
     <section class="card">
+      <div class="field">
+        <label for="cliente">Nombre del cliente</label>
+        <input id="cliente" type="text" autocomplete="off" placeholder="Ej. Juan Pérez / Comercio Centro" maxlength="80">
+      </div>
+
       <div class="field">
         <label for="hwid">HWID de la computadora</label>
         <input id="hwid" class="mono" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14">
@@ -181,11 +259,23 @@ input:focus-visible{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,9
 
       <div id="resultado" class="result hidden">
         <div class="meta">
+          <span id="metaCliente"></span>
           <span id="metaTipo"></span>
           <span id="metaVence"></span>
         </div>
         <div id="licencia" class="key mono"></div>
         <button id="btnCopiar" class="btn ghost" type="button">Copiar licencia</button>
+      </div>
+    </section>
+
+    <!-- REGISTRO DE ACTIVACIONES -->
+    <section class="card hist-wrap">
+      <div class="hist-head">
+        <h2 class="hist-title">Activaciones registradas</h2>
+        <span id="histCount" class="hist-count"></span>
+      </div>
+      <div id="listaRegistros">
+        <p class="empty-hist">Cargando registros…</p>
       </div>
     </section>
   </main>
@@ -197,6 +287,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  getFirestore, collection, addDoc, query, where, orderBy, onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDih3egk9LegaaiY3hAZvYYA7Omvbx05qk",
@@ -207,23 +300,37 @@ const firebaseConfig = {
   appId: "1:554283714612:web:f859958da551f5a4cae261"
 };
 
-const SECRET_MASTER_KEY = "GC_POS_UNIVERSAL_2026_TUCUMAN_SECRET_KEY_#9981";
+const MASTER_ADMIN_EMAIL = "gaby46054cruz@gmail.com";
 
-const auth = getAuth(initializeApp(firebaseConfig));
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 
 const vistaLogin = $("vistaLogin"), vistaApp = $("vistaApp");
+let unsubRegistros = null;
+
+function esCorreoMaster(email) {
+  return String(email || "").trim().toLowerCase() === MASTER_ADMIN_EMAIL;
+}
 
 /* ---------- Sesión ---------- */
 onAuthStateChanged(auth, (user) => {
+  if (unsubRegistros) {
+    unsubRegistros();
+    unsubRegistros = null;
+  }
+
   if (user) {
     $("quien").textContent = user.email;
     vistaLogin.classList.add("hidden");
     vistaApp.classList.remove("hidden");
+    suscribirRegistros(user);
   } else {
     vistaApp.classList.add("hidden");
     vistaLogin.classList.remove("hidden");
     $("resultado").classList.add("hidden");
+    $("avisoVencimientos").classList.add("hidden");
   }
 });
 
@@ -282,67 +389,19 @@ $("chips").addEventListener("click", (e) => {
   if (b) $("dias").value = b.dataset.d;
 });
 
-/* ---------- Generación compatible con licencia.py ---------- */
-function utf8ToBase64Url(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
-  }
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_");
-}
-
-function formatoFechaUTC(d) {
-  const dd = String(d.getUTCDate()).padStart(2, "0");
-  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-  return `${dd}/${mm}/${d.getUTCFullYear()}`;
-}
-
-async function generarLicenciaLocal(hwidVal, tipoVal, diasVal) {
-  const payload = { hwid: hwidVal, tipo: tipoVal };
-  let venceTexto = "NUNCA";
-
-  if (tipoVal === "PRUEBA") {
-    const ahoraAR = new Date(Date.now() - 3 * 3600 * 1000);
-    const venceAR = new Date(ahoraAR.getTime() + diasVal * 86400000);
-    payload.vence = venceAR.toISOString().slice(0, -1) + "000";
-    venceTexto = formatoFechaUTC(venceAR);
-  } else {
-    payload.vence = "INFINITA";
-  }
-
-  const payloadJson = JSON.stringify(payload);
-  const payloadB64 = utf8ToBase64Url(payloadJson);
-
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(SECRET_MASTER_KEY),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sigBuffer = await crypto.subtle.sign("HMAC", key, enc.encode(payloadB64));
-  const firma = Array.from(new Uint8Array(sigBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 16)
-    .toUpperCase();
-
-  return {
-    licencia: `${payloadB64}.${firma}`,
-    tipo: tipoVal,
-    vence: venceTexto,
-  };
-}
-
-/* ---------- Generar ---------- */
+/* ---------- Generar y guardar ---------- */
 $("btnGenerar").addEventListener("click", async () => {
   const msg = $("msgApp");
+  const cliente = $("cliente").value.trim();
   const tipo = document.querySelector('input[name="tipo"]:checked').value;
   const dias = parseInt($("dias").value, 10);
   const hwidLimpio = hwid.value.trim().toUpperCase();
 
+  if (cliente.length < 2) {
+    mensaje(msg, "Ingresá el nombre del cliente.", "err");
+    $("cliente").focus();
+    return;
+  }
   if (!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(hwidLimpio)) {
     mensaje(msg, "Ingresá el HWID completo (12 caracteres, formato XXXX-XXXX-XXXX).", "err");
     return;
@@ -359,46 +418,58 @@ $("btnGenerar").addEventListener("click", async () => {
   $("resultado").classList.add("hidden");
 
   try {
-    let data = null;
-    try {
-      const token = await auth.currentUser.getIdToken(true);
-      const r = await fetch("/api/generar", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + token,
-        },
-        body: JSON.stringify({
-          hwid: hwidLimpio,
-          tipo,
-          dias: tipo === "PRUEBA" ? dias : undefined,
-        }),
-      });
+    const user = auth.currentUser;
+    const token = await user.getIdToken(true);
+    const r = await fetch("/api/generar", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token,
+      },
+      body: JSON.stringify({
+        cliente,
+        hwid: hwidLimpio,
+        tipo,
+        dias: tipo === "PRUEBA" ? dias : undefined,
+      }),
+    });
 
-      const contentType = r.headers.get("content-type") || "";
-      if (r.ok && contentType.includes("application/json")) {
-        data = await r.json();
-      } else if (r.status === 401 || r.status === 403) {
-        const errJson = contentType.includes("application/json") ? await r.json() : {};
-        throw new Error(errJson.error || "Sesión sin permisos para generar licencias.");
-      }
-    } catch (apiErr) {
-      if (apiErr.message.includes("permisos") || apiErr.message.includes("Sesión")) {
-        throw apiErr;
-      }
-      data = null;
+    const contentType = r.headers.get("content-type") || "";
+    const data = contentType.includes("application/json") ? await r.json() : {};
+    if (!r.ok || !data.licencia) {
+      throw new Error(data.error || "No se pudo generar la licencia.");
     }
 
-    if (!data || !data.licencia) {
-      data = await generarLicenciaLocal(hwidLimpio, tipo, dias);
-    }
+    const ahora = new Date();
+    const fechaEmision =
+      String(ahora.getDate()).padStart(2, "0") + "/" +
+      String(ahora.getMonth() + 1).padStart(2, "0") + "/" +
+      ahora.getFullYear() + " " +
+      String(ahora.getHours()).padStart(2, "0") + ":" +
+      String(ahora.getMinutes()).padStart(2, "0");
 
-    $("licencia").textContent = data.licencia;
-    $("metaTipo").innerHTML = "Tipo: <strong>" + (data.tipo === "PRUEBA" ? "Prueba" : "Infinita") + "</strong>";
+    await addDoc(collection(db, "licencias_gc"), {
+      cliente,
+      hwid: hwidLimpio,
+      tipo: data.tipo,
+      dias: data.tipo === "PRUEBA" ? dias : null,
+      vence: data.vence,
+      venceMs: data.venceMs || (data.tipo === "PRUEBA" ? Date.now() + dias * 86400000 : null),
+      licencia: data.licencia,
+      creadoPor: (user.email || "").toLowerCase(),
+      creadoUid: user.uid,
+      fechaEmision,
+      creadoEnMs: Date.now()
+    });
+
+    $("metaCliente").innerHTML = "Cliente: <strong>" + escaparHtml(cliente) + "</strong>";
+    $("metaTipo").innerHTML = "Tipo: <strong>" + (data.tipo === "PRUEBA" ? "Prueba (" + dias + " días)" : "Permanente") + "</strong>";
     $("metaVence").innerHTML = "Vence: <strong>" + (data.vence === "NUNCA" ? "nunca" : data.vence) + "</strong>";
+    $("licencia").textContent = data.licencia;
     $("btnCopiar").textContent = "Copiar licencia";
     $("resultado").classList.remove("hidden");
     $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("cliente").value = "";
   } catch (e) {
     mensaje(msg, e.message || "No se pudo generar la licencia.", "err");
   } finally {
@@ -408,21 +479,160 @@ $("btnGenerar").addEventListener("click", async () => {
 });
 
 /* ---------- Copiar ---------- */
-$("btnCopiar").addEventListener("click", async () => {
-  const texto = $("licencia").textContent;
+async function copiarTexto(texto, btnEl, textoOriginal) {
   try {
     await navigator.clipboard.writeText(texto);
   } catch (_) {
-    const r = document.createRange();
-    r.selectNodeContents($("licencia"));
-    const s = getSelection();
-    s.removeAllRanges();
-    s.addRange(r);
+    const t = document.createElement("textarea");
+    t.value = texto;
+    document.body.appendChild(t);
+    t.select();
     document.execCommand("copy");
-    s.removeAllRanges();
+    document.body.removeChild(t);
   }
-  $("btnCopiar").textContent = "Copiada ✓";
-  setTimeout(() => { $("btnCopiar").textContent = "Copiar licencia"; }, 2000);
+  btnEl.textContent = "Copiada ✓";
+  setTimeout(() => { btnEl.textContent = textoOriginal; }, 2000);
+}
+
+$("btnCopiar").addEventListener("click", () => {
+  copiarTexto($("licencia").textContent, $("btnCopiar"), "Copiar licencia");
+});
+
+/* ---------- Historial y alertas ---------- */
+function escaparHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function evaluarEstado(reg) {
+  if (reg.tipo !== "PRUEBA" || !reg.venceMs) {
+    return { clase: "inf", texto: "Permanente", alerta: false };
+  }
+  const ahora = Date.now();
+  const diffMs = reg.venceMs - ahora;
+  const diasRestantes = Math.ceil(diffMs / 86400000);
+
+  if (diffMs <= 0) {
+    return { clase: "red", texto: "Vencida", alerta: true };
+  }
+  if (diasRestantes <= 3) {
+    return {
+      clase: "red",
+      texto: diasRestantes === 1 ? "Vence mañana" : "Vence en " + diasRestantes + " días",
+      alerta: true
+    };
+  }
+  return { clase: "ok", texto: "Activa (" + diasRestantes + "d)", alerta: false };
+}
+
+function renderTarjetaRegistro(reg) {
+  const est = evaluarEstado(reg);
+  const diasTexto = reg.tipo === "PRUEBA" ? (reg.dias + " días") : "Ilimitado";
+  const venceTexto = reg.tipo === "PRUEBA" ? escaparHtml(reg.vence) : "Nunca";
+
+  return `
+    <article class="reg-item ${est.alerta ? "vencida" : ""}">
+      <div class="reg-top">
+        <span class="reg-cliente">${escaparHtml(reg.cliente || "Sin nombre")}</span>
+        <span class="badge ${est.clase}">${est.texto}</span>
+      </div>
+      <div class="reg-grid">
+        <span>Fecha: <strong>${escaparHtml(reg.fechaEmision || "-")}</strong></span>
+        <span>Duración: <strong>${diasTexto}</strong></span>
+        <span>Tipo: <strong>${reg.tipo === "PRUEBA" ? "Prueba" : "Permanente"}</strong></span>
+        <span>Vence: <strong class="${est.alerta ? "txt-red" : ""}">${venceTexto}</strong></span>
+      </div>
+      <div class="reg-actions">
+        <span class="reg-hwid mono">HWID: ${escaparHtml(reg.hwid)}</span>
+        <button class="btn-mini" type="button" data-lic="${escaparHtml(reg.licencia)}">Copiar clave</button>
+      </div>
+    </article>
+  `;
+}
+
+function suscribirRegistros(user) {
+  const esMaster = esCorreoMaster(user.email);
+  const colRef = collection(db, "licencias_gc");
+
+  // El correo master lee todos los registros; cualquier otro correo solo lee los propios
+  const q = esMaster
+    ? query(colRef, orderBy("creadoEnMs", "desc"))
+    : query(colRef, where("creadoUid", "==", user.uid), orderBy("creadoEnMs", "desc"));
+
+  unsubRegistros = onSnapshot(q, (snap) => {
+    const registros = [];
+    snap.forEach((doc) => registros.push({ id: doc.id, ...doc.data() }));
+
+    $("histCount").textContent = registros.length + (registros.length === 1 ? " registro" : " registros");
+
+    // Aviso superior si hay licencias vencidas o por vencer
+    const vencidas = registros.filter((r) => r.tipo === "PRUEBA" && r.venceMs && r.venceMs <= Date.now());
+    const porVencer = registros.filter((r) => {
+      if (r.tipo !== "PRUEBA" || !r.venceMs) return false;
+      const diff = r.venceMs - Date.now();
+      return diff > 0 && diff <= 3 * 86400000;
+    });
+
+    if (vencidas.length > 0 || porVencer.length > 0) {
+      const partes = [];
+      if (vencidas.length > 0) {
+        partes.push(`<strong>${vencidas.length} ${vencidas.length === 1 ? "licencia vencida" : "licencias vencidas"}</strong>`);
+      }
+      if (porVencer.length > 0) {
+        partes.push(`<strong>${porVencer.length} por vencer pronto</strong>`);
+      }
+      $("textoAvisoVenc").innerHTML = "Atención: tenés " + partes.join(" y ") + " en el registro.";
+      $("avisoVencimientos").classList.remove("hidden");
+    } else {
+      $("avisoVencimientos").classList.add("hidden");
+    }
+
+    const contenedor = $("listaRegistros");
+    if (registros.length === 0) {
+      contenedor.innerHTML = `<p class="empty-hist">Todavía no hay licencias registradas.</p>`;
+      return;
+    }
+
+    if (esMaster) {
+      // Agrupado y separado por cada correo de login
+      const grupos = new Map();
+      for (const reg of registros) {
+        const correo = reg.creadoPor || "desconocido";
+        if (!grupos.has(correo)) grupos.set(correo, []);
+        grupos.get(correo).push(reg);
+      }
+
+      let html = "";
+      grupos.forEach((items, correo) => {
+        html += `
+          <div class="group-block">
+            <div class="group-email">
+              <span>${escaparHtml(correo)}</span>
+              <span>${items.length}</span>
+            </div>
+            <div class="reg-list">
+              ${items.map(renderTarjetaRegistro).join("")}
+            </div>
+          </div>
+        `;
+      });
+      contenedor.innerHTML = html;
+    } else {
+      contenedor.innerHTML = `<div class="reg-list">${registros.map(renderTarjetaRegistro).join("")}</div>`;
+    }
+  }, (err) => {
+    $("listaRegistros").innerHTML = `<p class="empty-hist">No se pudo cargar el historial (${escaparHtml(err.message)}).</p>`;
+  });
+}
+
+$("listaRegistros").addEventListener("click", (e) => {
+  const btn = e.target.closest(".btn-mini");
+  if (btn && btn.dataset.lic) {
+    copiarTexto(btn.dataset.lic, btn, "Copiar clave");
+  }
 });
 </script>
 </body>
